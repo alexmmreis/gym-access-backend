@@ -1,18 +1,38 @@
 using GymAccessBackend.Core.Interfaces;
 using MailKit.Net.Smtp;
+using MailKit.Security;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using MimeKit;
 using MimeKit.Utils;
 
 namespace GymAccessBackend.Infrastructure.Services
 {
-    public class StubEmailService : IEmailService
+    public class SmtpEmailService : IEmailService
     {
+        private readonly SmtpOptions _options;
+        private readonly EmailSendingState _sendingState;
+        private readonly ILogger<SmtpEmailService> _logger;
+
+        public SmtpEmailService(IOptions<SmtpOptions> options, EmailSendingState sendingState, ILogger<SmtpEmailService> logger)
+        {
+            _options = options.Value;
+            _sendingState = sendingState;
+            _logger = logger;
+        }
+
         public async Task<bool> SendEmailAsync(string to, string subject, string body, byte[] inlineImageBytes = null, string inlineImageContentId = null)
         {
+            if (!_sendingState.Enabled)
+            {
+                _logger.LogWarning("Email sending is disabled; skipped email to {Recipient}", to);
+                return true;
+            }
+
             try
             {
                 var message = new MimeMessage();
-                message.From.Add(new MailboxAddress("Gym Access", "noreply@gymaccess.com"));
+                message.From.Add(new MailboxAddress(_options.FromName, _options.User));
                 message.To.Add(new MailboxAddress("", to));
                 message.Subject = subject;
                 var builder = new BodyBuilder
@@ -39,17 +59,16 @@ namespace GymAccessBackend.Infrastructure.Services
 
                 using (var client = new SmtpClient())
                 {
-                    // Gmail SMTP settings (replace with your credentials)
-                    await client.ConnectAsync("smtp.gmail.com", 587, MailKit.Security.SecureSocketOptions.StartTls);
-                    await client.AuthenticateAsync("alexmmreis@gmail.com", "replace_with_app_password");
+                    await client.ConnectAsync(_options.Host, _options.Port, SecureSocketOptions.StartTls);
+                    await client.AuthenticateAsync(_options.User, _options.Password);
                     await client.SendAsync(message);
                     await client.DisconnectAsync(true);
                 }
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
-                // TODO: Log error
+                _logger.LogError(ex, "Failed to send email to {Recipient}", to);
                 return false;
             }
         }

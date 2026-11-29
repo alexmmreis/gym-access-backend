@@ -2,6 +2,7 @@
 using GymAccessBackend.Core.Logic;
 using GymAccessBackend.Infrastructure.Repositories.InMemory;
 using GymAccessBackend.Infrastructure.Services;
+using Microsoft.Extensions.Options;
 
 namespace GymAccessBackend.WebAPI
 {
@@ -14,11 +15,12 @@ namespace GymAccessBackend.WebAPI
             return serviceCollection;
         }
 
-        public static IServiceCollection AddInfrastructureServices(this IServiceCollection serviceCollection)
+        public static IServiceCollection AddInfrastructureServices(this IServiceCollection serviceCollection, IConfiguration configuration)
         {
-            // Add any infrastructure services here, e.g., database, email, payment external services, etc.
+            serviceCollection.Configure<SmtpOptions>(configuration.GetSection("Smtp"));
+            serviceCollection.AddSingleton(sp => new EmailSendingState(sp.GetRequiredService<IOptions<SmtpOptions>>().Value.Enabled));
             serviceCollection.AddScoped<IReservationRepository, InMemoryReservationRepository>();
-            serviceCollection.AddScoped<IEmailService, StubEmailService>();
+            serviceCollection.AddScoped<IEmailService, SmtpEmailService>();
             serviceCollection.AddScoped<IPaymentService, StubPaymentService>();
 
             return serviceCollection;

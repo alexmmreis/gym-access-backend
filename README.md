@@ -4,10 +4,10 @@ An ASP.NET Core Web API that lets gym members buy a daily pass. A purchase saves
 
 ## Features
 
-- `POST /payment` endpoint to purchase a daily pass
+- `POST /reservations` endpoint to purchase a daily pass
 - QR code generation (QRCoder), returned as a base64 string and attached to the confirmation email
 - Reservation persistence with an in-memory repository (a SQLite repository is also present)
-- Stub payment and email services (no real charges or emails are sent)
+- Stub payment service (no real charges) and SMTP email delivery (Gmail by default)
 - OpenAPI document, Swagger UI, and ReDoc in Development
 
 ## Tech Stack
@@ -26,7 +26,7 @@ GymAccessBackend.Core/            Domain: models, enums, interfaces, and purchas
 GymAccessBackend.Infrastructure/  Implementations of the Core interfaces
   Repositories/InMemory/          In-memory reservation repository (currently registered)
   Repositories/SQLite/            EF Core SQLite repository and context
-  Services/                       Stub email and payment services
+  Services/                       SMTP email service and stub payment service
 GymAccessBackend.WebAPI/          HTTP layer: endpoints, DI wiring, request/response DTOs
 ```
 
@@ -37,14 +37,26 @@ Dependencies flow `WebAPI` -> `Core` and `WebAPI` -> `Infrastructure` -> `Core`.
 ### Prerequisites
 
 - .NET 9 SDK
+- A Gmail account with 2-Step Verification and an [app password](https://myaccount.google.com/apppasswords) (used to send the QR code email)
+
+### Set the email credentials
+
+Required before the first run, otherwise purchases fail with "Failed to send confirmation email.". Run from the repo root, using your Gmail address and the app password (not your account password):
+
+```bash
+dotnet user-secrets set "Smtp:User" "you@gmail.com" --project GymAccessBackend.WebAPI
+dotnet user-secrets set "Smtp:Password" "<app-password>" --project GymAccessBackend.WebAPI
+```
+
+They are stored outside the repo in `%APPDATA%\Microsoft\UserSecrets\<UserSecretsId>\secrets.json` and only loaded in the `Development` environment.
 
 ### Run
 
 ```bash
-dotnet run --project GymAccessBackend.WebAPI
+dotnet run --project GymAccessBackend.WebAPI --launch-profile http
 ```
 
-The API listens on http://localhost:5269 and https://localhost:7274 (see `Properties/launchSettings.json`).
+The `http` profile listens on http://localhost:5269, which is what the frontend calls. See `Properties/launchSettings.json` for the other profiles.
 
 ### Build
 
@@ -58,7 +70,11 @@ A [Dockerfile](GymAccessBackend.WebAPI/Dockerfile) is provided in the WebAPI pro
 
 ## API
 
-### `POST /payment`
+Endpoints are in `GymAccessBackend.WebAPI/Controllers`: `ReservationsController` and `ConfigurationController`.
+
+### `POST /reservations`
+
+Buys a daily pass.
 
 Request body:
 
@@ -73,7 +89,15 @@ Request body:
 
 All fields are required. A missing or blank field returns `400 Bad Request`.
 
-On success, returns `200 OK` with the purchase result containing the QR code as a base64 string.
+On success, returns `200 OK` with `{ email, dayRequested, qrCodeToken }`, where `qrCodeToken` is the base64 PNG of the QR code. If a purchase step fails, returns a problem response (`500`) whose `detail` holds the error message.
+
+### `GET /reservations`
+
+Development only (`404` otherwise). Lists all reservations with the card number masked.
+
+### `GET /configuration` and `POST /configuration`
+
+Development only (`404` otherwise). `GET` returns `{ "emailEnabled": false }`. `POST` with body `{ "emailEnabled": true }` sets the value and returns it. See [Email sending switch](#email-sending-switch).
 
 In Development, API docs are available at `/openapi/v1.json`, `/swagger` (Swagger UI), and ReDoc.
 
@@ -90,4 +114,21 @@ Any failed step returns an unsuccessful result.
 
 ## Configuration
 
-Settings live in `GymAccessBackend.WebAPI/appsettings.json` and `appsettings.Development.json`. Services are registered in [ServiceCollectionExtensions.cs](GymAccessBackend.WebAPI/ServiceCollectionExtensions.cs); swap the stub services or the repository there to use real implementations.
+Settings live in `GymAccessBackend.WebAPI/appsettings.json`:
+
+- `Cors:AllowedOrigins`: origins allowed to call the API (default `http://localhost:8080`, the frontend dev server).
+- `Smtp`: `Enabled`, `Host`, `Port`, `FromName`, plus `User` and `Password` (set `User` and `Password` with user-secrets; see [Set the email credentials](#set-the-email-credentials)).
+
+### Email sending switch
+
+`Smtp:Enabled` is `false` in the committed `appsettings.json`. While disabled, a purchase still succeeds and returns the QR code, but no email is sent. To send real emails locally, enable it without touching the committed file:
+
+```bash
+dotnet user-secrets set "Smtp:Enabled" "true" --project GymAccessBackend.WebAPI
+```
+
+In `Development` you can also read and change the value at runtime with `GET /configuration` and `POST /configuration` (it resets to the configured value on restart).
+
+Use the `http` profile when running with the frontend so it can call `http://localhost:5269` without an HTTPS redirect.
+
+Services are registered in [ServiceCollectionExtensions.cs](GymAccessBackend.WebAPI/ServiceCollectionExtensions.cs); swap the payment service or the repository there to use real implementations.

@@ -17,6 +17,11 @@ namespace GymAccessBackend.Infrastructure.Repositories.SQLite
             return await _db.Reservations.FirstOrDefaultAsync(r => r.Email == email);
         }
 
+        public async Task<IReadOnlyList<ReservationModel>> GetAllReservationsAsync()
+        {
+            return await _db.Reservations.OrderBy(r => r.Id).ToListAsync();
+        }
+
         public async Task<bool> SaveEmailSentByReservationIdAsync(int reservationId)
         {
             _db.Reservations

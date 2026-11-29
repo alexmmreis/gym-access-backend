@@ -71,7 +71,7 @@ namespace GymAccessBackend.Core.Logic
                     qrCodeContentId);
                 if (!success)
                 {
-                    return new Result<string>("Failed to save reservation on database.", isSuccess: false);
+                    return new Result<string>("Failed to send confirmation email.", isSuccess: false);
                 }
 
                 await _reservationRepository.SaveEmailSentByReservationIdAsync(reservationId.GetValueOrDefault());

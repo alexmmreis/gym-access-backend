@@ -16,6 +16,12 @@ namespace GymAccessBackend.Infrastructure.Repositories.InMemory
             return Task.FromResult(result);
         }
 
+        public Task<IReadOnlyList<ReservationModel>> GetAllReservationsAsync()
+        {
+            IReadOnlyList<ReservationModel> result = Reservations.Values.OrderBy(r => r.Id).ToList();
+            return Task.FromResult(result);
+        }
+
         public Task<bool> SaveEmailSentByReservationIdAsync(int reservationId)
         {
             if (Reservations.TryGetValue(reservationId, out var reservation))

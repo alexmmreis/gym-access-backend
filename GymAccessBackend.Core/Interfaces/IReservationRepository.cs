@@ -35,5 +35,11 @@ namespace GymAccessBackend.Core.Interfaces
         /// <param name="email">The email of the customer.</param>
         /// <returns>A task that represents the asynchronous operation, containing the reservation model.</returns>
         Task<ReservationModel> GetReservationByCustomerEmailAsync(string email);
+
+        /// <summary>
+        /// Retrieves all reservations.
+        /// </summary>
+        /// <returns>A task that represents the asynchronous operation, containing all reservations.</returns>
+        Task<IReadOnlyList<ReservationModel>> GetAllReservationsAsync();
     }
 }

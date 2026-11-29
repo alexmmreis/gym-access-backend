@@ -1,10 +1,18 @@
-using GymAccessBackend.Core.Interfaces;
 using GymAccessBackend.WebAPI;
-using GymAccessBackend.WebAPI.Request;
 
 var builder = WebApplication.CreateBuilder(args);
+//if (builder.Environment.IsDevelopment())
+//{
+//    LogLoadedConfiguration(builder.Configuration);
+//}
 builder.Services.AddCoreServices();
-builder.Services.AddInfrastructureServices();
+builder.Services.AddInfrastructureServices(builder.Configuration);
+
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options =>
+    options.AddDefaultPolicy(policy => policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
+
+builder.Services.AddControllers();
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
@@ -29,25 +37,23 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseCors();
 
-app.MapPost("/payment", async (PurchaseRequest request, IPurchaseLogic purchaseLogic) =>
-{
-    if (string.IsNullOrWhiteSpace(request.CardNumber) ||
-        string.IsNullOrWhiteSpace(request.CardHolder) ||
-        string.IsNullOrWhiteSpace(request.Email) ||
-        request.DayRequested == null)
-    {
-        return Results.BadRequest("Invalid payment request.");
-    }
-
-    var response = await purchaseLogic.ProcessPurchaseAsync(
-        request.CardHolder,
-        request.CardNumber,
-        request.Email,
-        request.DayRequested.GetValueOrDefault());
-
-    return Results.Ok(response);
-})
-.WithName("DoPayment");
+app.MapControllers();
 
 app.Run();
+
+// Prints secrets in plain text, so it must only run in Development.
+//static void LogLoadedConfiguration(IConfiguration configuration)
+//{
+//    var root = (IConfigurationRoot)configuration;
+
+//    Console.WriteLine("Loaded configuration:");
+//    foreach (var (key, value) in configuration.AsEnumerable().Where(kv => kv.Value != null).OrderBy(kv => kv.Key))
+//    {
+//        var source = root.Providers.Last(p => p.TryGet(key, out _));
+//        Console.WriteLine($"  {key} = {value}  [{source}]");
+//        Console.WriteLine();
+//        Console.WriteLine();
+//    }
+//}
