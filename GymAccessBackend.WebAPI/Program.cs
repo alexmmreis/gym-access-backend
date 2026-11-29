@@ -1,7 +1,6 @@
 using GymAccessBackend.Core.Interfaces;
 using GymAccessBackend.WebAPI;
 using GymAccessBackend.WebAPI.Request;
-using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddCoreServices();
@@ -27,8 +26,6 @@ if (app.Environment.IsDevelopment())
     {
         options.SpecUrl("/openapi/v1.json");
     });
-
-    app.MapScalarApiReference();
 }
 
 app.UseHttpsRedirection();
